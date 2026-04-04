@@ -1,6 +1,7 @@
 const path = require("path");
 const db = require("../config/db");
 const mlService = require("../services/mlService");
+const { storeRecommendationsSnapshot } = require("../services/recommendationLogService");
 
 function normalizeScore(value) {
   if (typeof value !== "number" || Number.isNaN(value)) {
@@ -93,6 +94,18 @@ exports.analyzeVoiceRecording = async (req, res) => {
       ]);
 
       recordingId = result ? result.insertId : null;
+
+      if (recordingId) {
+        try {
+          await storeRecommendationsSnapshot({
+            userId,
+            triggerType: "voice",
+            triggerRecordId: recordingId
+          });
+        } catch (recommendationError) {
+          console.error("Failed to store recommendation snapshot:", recommendationError.message);
+        }
+      }
     } catch (dbError) {
       storageError = dbError.message;
       console.error("Failed to store voice recording:", dbError.message);

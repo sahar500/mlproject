@@ -65,6 +65,23 @@ CREATE TABLE stress_predictions (
 
 
 -- ==================================
+-- STRESS INPUT DETAILS
+-- Stores full form payload and ordered feature vector for each prediction.
+-- ==================================
+CREATE TABLE stress_input_details (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT NOT NULL,
+    stress_prediction_id INT NULL,
+    inputs_json JSON NOT NULL,
+    feature_vector_json JSON NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (stress_prediction_id) REFERENCES stress_predictions(id)
+);
+
+
+-- ==================================
 -- VOICE RECORDINGS
 -- Stores uploaded audio and extracted features for the voice model.
 -- ==================================
@@ -123,6 +140,23 @@ CREATE TABLE ai_recommendations (
     user_id INT NOT NULL,
     recommendation_type VARCHAR(100) NOT NULL,
     recommendation_text TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+
+-- ==================================
+-- AI RECOMMENDATION HISTORY
+-- Stores recommendation snapshots generated after each analysis event.
+-- ==================================
+CREATE TABLE ai_recommendation_history (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT NOT NULL,
+    trigger_type VARCHAR(30) NOT NULL,
+    trigger_record_id INT NULL,
+    source_model VARCHAR(50) DEFAULT 'rule-based',
+    recommendations_json JSON NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     FOREIGN KEY (user_id) REFERENCES users(id)

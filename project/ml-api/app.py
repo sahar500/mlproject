@@ -84,6 +84,12 @@ def predict_stress():
         data = request.json["features"]
         features = np.array(data).reshape(1, -1)
 
+        expected_features = getattr(stress_model, "n_features_in_", None)
+        if expected_features is not None and features.shape[1] != expected_features:
+            return jsonify({
+                "error": f"Stress model expects {expected_features} features, received {features.shape[1]}"
+            }), 400
+
         prediction = stress_model.predict(features)
 
         return jsonify({
