@@ -179,6 +179,23 @@ CREATE TABLE notifications (
 
 
 -- ==================================
+-- USER REVIEWS
+-- Stores rating and optional feedback from the Settings page.
+-- ==================================
+CREATE TABLE user_reviews (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT NOT NULL,
+    rating TINYINT NOT NULL,
+    feedback_text TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT chk_user_reviews_rating CHECK (rating BETWEEN 1 AND 5),
+    KEY idx_user_reviews_user_id_created_at (user_id, created_at),
+    FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+
+-- ==================================
 -- WELLNESS REPORTS
 -- ==================================
 CREATE TABLE wellness_reports (

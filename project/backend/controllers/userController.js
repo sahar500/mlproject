@@ -77,6 +77,138 @@ exports.getUsers = (req, res) => {
   );
 };
 
+exports.getReviews = async (req, res) => {
+  const userId = req.user?.sub;
+  if (!userId) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+
+  const requestedLimit = Number(req.query.limit);
+  const limit = Number.isInteger(requestedLimit)
+    ? Math.max(1, Math.min(requestedLimit, 50))
+    : 10;
+
+  try {
+    const rows = await queryAsync(
+      `SELECT id, rating, feedback_text, created_at
+       FROM user_reviews
+       WHERE user_id = ?
+       ORDER BY created_at DESC
+       LIMIT ?`,
+      [userId, limit]
+    );
+
+    return res.json({
+      items: rows.map((row) => ({
+        id: row.id,
+        rating: Number(row.rating) || 0,
+        feedback: row.feedback_text || "",
+        created_at: row.created_at
+      }))
+    });
+  } catch (_error) {
+    return res.status(500).json({ message: "Failed to load reviews" });
+  }
+};
+
+exports.createReview = async (req, res) => {
+  const userId = req.user?.sub;
+  if (!userId) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+
+  const rating = Number(req.body?.rating);
+  const feedback = String(req.body?.feedback || "").trim();
+
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return res.status(400).json({ message: "Rating must be an integer between 1 and 5" });
+  }
+
+  if (!feedback) {
+    return res.status(400).json({ message: "Feedback is required" });
+  }
+
+  try {
+    const result = await queryAsync(
+      `INSERT INTO user_reviews (user_id, rating, feedback_text)
+       VALUES (?, ?, ?)`,
+      [userId, rating, feedback]
+    );
+
+    const insertedRows = await queryAsync(
+      `SELECT id, rating, feedback_text, created_at
+       FROM user_reviews
+       WHERE id = ? LIMIT 1`,
+      [result.insertId]
+    );
+
+    const inserted = insertedRows[0] || null;
+    return res.status(201).json({
+      message: "Review saved",
+      item: inserted
+        ? {
+          id: inserted.id,
+          rating: Number(inserted.rating) || rating,
+          feedback: inserted.feedback_text || feedback,
+          created_at: inserted.created_at
+        }
+        : null
+    });
+  } catch (_error) {
+    return res.status(500).json({ message: "Failed to save review" });
+  }
+};
+
+exports.changePassword = async (req, res) => {
+  const userId = req.user?.sub;
+  if (!userId) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+
+  const currentPassword = String(req.body?.currentPassword || "");
+  const newPassword = String(req.body?.newPassword || "");
+
+  if (!currentPassword || !newPassword) {
+    return res.status(400).json({ message: "Current and new password are required" });
+  }
+
+  if (newPassword.length < 8) {
+    return res.status(400).json({ message: "New password must be at least 8 characters" });
+  }
+
+  try {
+    const userRows = await queryAsync(
+      "SELECT id, password_hash FROM users WHERE id = ? LIMIT 1",
+      [userId]
+    );
+
+    const user = userRows[0];
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const matches = await bcrypt.compare(currentPassword, user.password_hash);
+    if (!matches) {
+      return res.status(400).json({ message: "Current password is incorrect" });
+    }
+
+    const sameAsCurrent = await bcrypt.compare(newPassword, user.password_hash);
+    if (sameAsCurrent) {
+      return res.status(400).json({ message: "New password must be different from current password" });
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 10);
+    await queryAsync(
+      "UPDATE users SET password_hash = ? WHERE id = ?",
+      [newHash, userId]
+    );
+
+    return res.json({ message: "Password updated successfully" });
+  } catch (_error) {
+    return res.status(500).json({ message: "Failed to update password" });
+  }
+};
+
 exports.getDashboardSummary = async (req, res) => {
   const userId = req.user?.sub;
   if (!userId) {
